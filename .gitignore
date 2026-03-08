@@ -1,1 +1,27 @@
 # Created by .ignore support plugin (hsz.mobi)
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.Python
+*.so
+.venv/
+venv/
+env/
+
+# Django
+*.log
+db.sqlite3
+media/
+staticfiles/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Env (пароли и т.д.)
+.env
+.env.local

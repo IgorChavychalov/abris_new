@@ -10,7 +10,7 @@
 
 {% block content %}
     <div class="drawing border">
-        <canvas id="c1" width="1000" height="500"></canvas>
+        <canvas id="c1" width="1000" height="1000" style="width: 1000px; height: 1000px; box-sizing: border-box;"></canvas>
     </div>
 
     <div class="property border">
@@ -23,36 +23,27 @@
             <span>Угол</span>
             <span>Расстояние</span>
 
-            {% if coordinates %}
-                {% for elem in coordinates %}
-                    <input type="text" value="{{ elem }}">
-                {% endfor %}
-            {% else %}
-                <input id="1" name="x" type="text" placeholder="90">
-                <input id="2" name="y" type="text" placeholder="100">
-                <input id="3" name="x" type="text" placeholder="180">
-                <input id="4" name="y" type="text" placeholder="100">
-                <input id="5" name="y" type="text" placeholder="270">
-                <input id="6" name="y" type="text" placeholder="100">
-                <input id="7" name="y" type="text" placeholder="360">
-                <input id="8" name="y" type="text" placeholder="100">
-                <input id="9" name="x" type="text" placeholder="">
-                <input id="10" name="y" type="text" placeholder="">
-                <input id="11" name="x" type="text" placeholder="">
-                <input id="12" name="y" type="text" placeholder="">
-                <input id="13" name="y" type="text" placeholder="">
-                <input id="14" name="y" type="text" placeholder="">
-                <input id="15" name="y" type="text" placeholder="">
-                <input id="16" name="y" type="text" placeholder="">
-            {% endif %}
-            <div id="pk" data-pk="{{ pk }}"></div>
-            <a id="btn-save"  href="{% url 'main:draw_update' pk %}" class="main-button">Сохранить</a>
+            {% for elem in coordinates %}
+                <input type="text" value="{{ elem }}">
+            {% endfor %}
+                <input type="text" value="">
+                <input type="text" value="">
         </div>
+        <a id="btn-save" data-pk="{{ pk }}" href="{% url 'main:draw_update' pk %}" class="main-button">Сохранить</a>
+        <form id="form-send" method="post" action="{% url 'main:draw_send' pk %}" style="display:inline;">
+            {% csrf_token %}
+            <input type="hidden" name="points" id="send-points" value="">
+            <button type="submit" id="btn-send" class="main-button">Отправить</button>
+        </form>
+        <form method="post" action="{% url 'main:draw_delete_from_postgres' pk %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="main-button">Удалить объект</button>
+        </form>
     </div>
 {% endblock %}
 
 {% block js %}
     <script src="{% static 'js/jquery-3.2.1.min.js' %}"></script>
-    <script defer src="{% static 'js/main.js' %}"></script>
+    <script defer src="{% static 'js/main.js' %}?v=4"></script>
     <script > let CSRF_TOKEN = "{{ csrf_token }}"</script>
 {% endblock %}

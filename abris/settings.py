@@ -71,6 +71,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'abris.wsgi.application'
 
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Database
 # https://docs.djangoproject.com/en/2.1/ref/settings/#databases
@@ -80,6 +81,21 @@ DATABASES = {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
     }
+}
+
+# Начальная точка в WGS 84 / UTM zone 36N (метры)
+UTM_ZONE_36N_START_EASTING = 530322.58
+UTM_ZONE_36N_START_NORTHING = 6611421.11
+
+# Подключение к PostgreSQL для экспорта чертежей (геоданные, PostGIS)
+# Пароль можно задать через переменную окружения: POSTGRES_EXPORT_PASSWORD
+POSTGRES_EXPORT = {
+    'host': os.environ.get('POSTGRES_EXPORT_HOST', '45.128.204.132'),
+    'port': int(os.environ.get('POSTGRES_EXPORT_PORT', '5432')),
+    'dbname': os.environ.get('POSTGRES_EXPORT_DBNAME', 'abris'),
+    'user': os.environ.get('POSTGRES_EXPORT_USER', 'postgres'),
+    'password': os.environ.get('POSTGRES_EXPORT_PASSWORD', 'pr711fbb85cd'),
+    'table': 'draw_lines',
 }
 
 

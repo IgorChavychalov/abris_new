@@ -5,10 +5,14 @@ from django.utils import timezone
 from .forms import NewDrawForm
 from django.template.loader import render_to_string
 from django.http import JsonResponse
-# Create your views here.
 import json
 from django.urls import reverse
 from django.template.context_processors import csrf
+from .postgres_export import (
+    points_from_azimuth_distances,
+    send_linestring_to_postgres,
+    delete_draw_from_postgres,
+)
 
 
 @login_required
@@ -37,7 +41,7 @@ def draw_add(request):
 
             polygon_add(add_draw)
 
-            return HttpResponseRedirect(reverse('mainapp:index'))
+            return HttpResponseRedirect(reverse('main:index'))
     else:
         form = NewDrawForm()
 
@@ -74,6 +78,11 @@ def draw(request, pk):
 
 
 def polygon_add(draw, polygon_name='основной', operating=True):
+    """
+    operating=True - эксплуатационная площадь
+    operating=False - не эксплуатационная площадь
+    """
+
     new_polygon = Polygons(draw=draw,
                            name=polygon_name,
                            coordinates='0,0',
@@ -83,9 +92,8 @@ def polygon_add(draw, polygon_name='основной', operating=True):
 
 @login_required
 def draw_update(request, pk):
-    if request.is_ajax() and request.GET:
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest' and request.GET:
         coordinates = request.GET.get('coordinates')
-        print(coordinates)
         j_coordinates = json.loads(coordinates)
         data = list_to_string(j_coordinates)
 
@@ -95,8 +103,6 @@ def draw_update(request, pk):
         new_coordinate.coordinates = data
         new_coordinate.save()
 
-    # adress = 'mainapp:draw'
-    # return HttpResponseRedirect(reverse(adress, kwargs={'pk': pk}))
     return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
 
 
@@ -115,120 +121,50 @@ def list_to_string(my_list):
     return result
 
 
-# @login_required
-# def draw_add(request):
-#     if request.is_ajax():
-#         coordinates = request.GET.get('coordinates')
-#         j_coordinates = json.loads(coordinates)
-#         data = list_to_string(j_coordinates)
-#
-#         new_draw = Draw(name='Чертёж', forestry='Пригородное', quarter='100', letter='1')
-#         new_draw.save()
-#         new_polygon = Polygons(draw=new_draw, name='основной', coordinates=data, operating=True)
-#         user_draw = UserDraw(user=request.user,
-#                              draw=new_draw,
-#                              add_datetime=timezone.now())
-#         new_draw.save()
-#         new_polygon.save()
-#         user_draw.save()
-#     return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
-#
-#
+@login_required
+def draw_send(request, pk):
+    """Принимает POST с JSON-массивом пар [азимут_град, расстояние_м], считает UTM и отправляет в PostgreSQL."""
+    user_draw = get_object_or_404(UserDraw, pk=pk)
+    if user_draw.user_id != request.user.pk:
+        return HttpResponseRedirect(reverse('main:index'))
+    draw = user_draw.draw
+    draw_name = draw.name
+
+    if request.method != 'POST':
+        return HttpResponseRedirect(reverse('main:draw', kwargs={'pk': pk}))
+
+    points_json = request.POST.get('points') or request.body
+    if isinstance(points_json, bytes):
+        points_json = points_json.decode('utf-8')
+    try:
+        pairs = json.loads(points_json)
+    except (json.JSONDecodeError, TypeError):
+        return JsonResponse({'ok': False, 'message': 'Неверный формат points'}, status=400)
+
+    if not pairs or not isinstance(pairs, list):
+        return JsonResponse({'ok': False, 'message': 'Нет данных (пары угол, расстояние в м)'}, status=400)
+
+    # Пары [азимут_град, расстояние_м]; в форме угол как в main.js — мат. угол, 0 = восток. Для азимута 0 = север: азимут = 90 - угол
+    # В main.js: angle в градусах, 0° даёт sin(0)=0, cos(0)=1 => x=0, y=-dist => север. Значит угол в форме уже азимут (0=север, 90=восток).
+    utm_points = points_from_azimuth_distances(pairs)
+    result = send_linestring_to_postgres(
+        utm_points, draw_name=draw_name, draw_id=draw.pk
+    )
+
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return JsonResponse(result)
+    if result.get('ok'):
+        return HttpResponseRedirect(reverse('main:draw', kwargs={'pk': pk}))
+    return HttpResponseRedirect(reverse('main:draw', kwargs={'pk': pk}))
 
 
-
-
-
-
-
-
-
-
-
-
-
-# @login_required
-# def draw_add(request):
-#     if request.is_ajax():
-#         coordinates = request.POST.get('coordinates')
-#         j_coordinates = json.loads(coordinates)
-#         data = list_to_string(j_coordinates)
-#         print(data)
-#         new_draw = Draw(name='Чертёж',
-#                         forestry='Пригородное',
-#                         quarter='100',
-#                         letter='1')
-#         new_draw.save()
-#         new_polygon = Polygons(draw=new_draw,
-#                                name='основной',
-#                                coordinates=data,
-#                                operating=True)
-#         user_draw = UserDraw(user=request.user,
-#                              draw=new_draw,
-#                              add_datetime=timezone.now())
-#         new_draw.save()
-#         new_polygon.save()
-#         user_draw.save()
-#
-#         print(f'что-то пришло {j_coordinates}')
-#         pk = new_draw.pk
-#         print(pk)
-#
-#         result = {}
-#         result.update(csrf(request))
-#
-#         result['status'] = 'ok'
-#         result['draw_id'] = pk
-#         return JsonResponse(result)
-#
-#
-#         # context = {
-#         #     "page_title": "Чертежи",
-#         #     "coordinates": data
-#         # }
-#     #     result = render_to_string('mainapp/draw.html', context)
-#     # return JsonResponse({
-#     #     'result': 'ок'
-#     # })
-#
-#         # return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
-#     return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
-#         # return HttpResponseRedirect(reverse('main:draw', kwargs={'pk': pk}))
-#     # return HttpResponseRedirect(request.META.get('HTTP_REFERER'))
-
-
-
-
-
-
-
-
-
-
-# def filter(request):
-#     if request.GET:
-#         filter = request.GET.get('filter')
-#         decoded_filter = json.loads(filter)  # из строки инициализирует объект
-#         stations = Station.objects.all()
-#
-#         stations_out = []
-#         for elem in stations:
-#             stations_out.append({.......})  # создаем нужный объект
-#
-#         id_net = Net.objects.filter(name=decoded_filter["net"])
-#         list_id_stations = Networkstations.objects.filter(idnet__in=id_net).values_list("idstation", flat=True)
-#         list_name_net = []
-#         if decoded_filter["net"] != 'all':
-#             stations = stations.filter(id__in=list_id_stations)
-#         if decoded_filter["type"] != 'all':
-#             stations = stations.filter(type=decoded_filter["type"])
-#         for station in stations:
-#             list_name_net.append(
-#                 list(Networkstations.objects.filter(idstation=station.id).values('idnet__name')))
-#         ctx = {
-#             'stations': stations_out,
-#             'list_name_net': list_name_net,
-#         }
-#     return JsonResponse(ctx, safe=False)
-
-
+@login_required
+def draw_delete_from_postgres(request, pk):
+    """Удаляет объект только из PostgreSQL; в SQLite чертёж остаётся."""
+    user_draw = get_object_or_404(UserDraw, pk=pk)
+    if user_draw.user_id != request.user.pk:
+        return HttpResponseRedirect(reverse('main:index'))
+    draw = user_draw.draw
+    if request.method == 'POST':
+        delete_draw_from_postgres(draw.pk)
+    return HttpResponseRedirect(reverse('main:draw', kwargs={'pk': pk}))

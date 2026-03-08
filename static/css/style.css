@@ -63,7 +63,7 @@ body {
 .drawing {
     width: 85%;
     padding: 8px;
-    height: 550px;
+    height: 1020px;
 }
 
 .property {
@@ -107,9 +107,9 @@ body {
 
 #c1 {
     width: 1000px;
-    height: 500px;
+    height: 1000px;
     border: 3px solid black;
-    background-image: url(../img/setka.png);
+    background-color: #fff;
 }
 
 /*=============*/

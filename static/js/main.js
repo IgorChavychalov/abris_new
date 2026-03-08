@@ -1,12 +1,16 @@
-inputs = document.querySelectorAll('input');
 output = document.getElementById('0');
 
+function getDrawInputs() {
+  return document.querySelectorAll('.input-data input[type="text"]');
+}
 
-const pk = $("#pk").data('pk');
 
 window.onload = function() {
-  $("#btn-save").click(function () {
-    let coordinates = JSON.stringify(getInputData(inputs));
+  let btn = $("#btn-save");
+  const pk = btn.data('pk');
+
+  btn.click(function () {
+    let coordinates = JSON.stringify(getInputData(getDrawInputs()));
 
     $.ajax({
       type: "GET",
@@ -25,7 +29,18 @@ window.onload = function() {
           console.log(error);
       }
     })
-  })
+  });
+
+  // Отправить: пары (угол°, расстояние м) на бэкенд для расчёта UTM и экспорта в PostgreSQL
+  $("#form-send").on("submit", function () {
+    var pairs = getInputData(getDrawInputs());
+    if (pairs.length === 0) {
+      alert("Введите хотя бы одну пару «Угол» и «Расстояние» (расстояние в метрах).");
+      return false;
+    }
+    document.getElementById("send-points").value = JSON.stringify(pairs);
+    return true;
+  });
 };
 
 // window.onload = function() {
@@ -57,22 +72,48 @@ window.onload = function() {
 
 
 
-if (inputs[0].value) {
-  start(inputs)
-}
-
-for (let i=0; i < inputs.length; i++) {
-  inputs[i].onchange = () => {
-    start(inputs)
+var drawInputs = getDrawInputs();
+if (drawInputs.length && drawInputs[0].value) {
+  start();
+} else {
+  var canvas = document.getElementById('c1');
+  if (canvas) {
+    var ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 1000, 1000);
+    drawGrid(ctx);
   }
 }
 
-function start(inputs) {
-    const inputDate = getInputData(inputs);
-    const coordinates = CoordinatesFromInput(inputDate);
-    toDraw(coordinates);
-    const area = countArea(coordinates);
-    insertArea(area);
+$('.input-data').on('change', 'input', function () {
+  start();
+});
+
+function start() {
+  var inputs = getDrawInputs();
+  checkerCells(inputs);
+  inputs = getDrawInputs();
+  const inputDate = getInputData(inputs);
+  const coordinates = CoordinatesFromInput(inputDate);
+  toDraw(coordinates);
+  const area = countArea(coordinates);
+  insertArea(area);
+}
+
+function checkerCells(inputs) {
+  if (!inputs.length) return;
+  var lastIdx = inputs.length - 1;
+  var parentElm = document.querySelector('.input-data');
+  if (!parentElm) return;
+  if (inputs[lastIdx].value) {
+    var inp1 = document.createElement('input');
+    inp1.type = 'text';
+    inp1.value = '';
+    var inp2 = document.createElement('input');
+    inp2.type = 'text';
+    inp2.value = '';
+    parentElm.appendChild(inp1);
+    parentElm.appendChild(inp2);
+  }
 }
 
 function Logger(f) {
@@ -101,8 +142,8 @@ function getInputData(node_list) {
 function CoordinatesFromInput(inputData) {
   const pi = Math.PI;
   // начало отчёта
-  let coordinate = [[500, 250]];
-  inputData.unshift([500, 250]);
+  let coordinate = [[500, 500]];
+  inputData.unshift([500, 500]);
 
   for (let i=1; i < inputData.length; i++) {
     let expression = inputData[i][0] * pi/180;
@@ -122,12 +163,49 @@ function CoordinatesFromInput(inputData) {
   return coordinate;
 }
 
+function drawGrid(ctx) {
+  var step = 100;
+  ctx.strokeStyle = '#ccc';
+  ctx.lineWidth = 1;
+  ctx.font = '12px sans-serif';
+  ctx.fillStyle = '#666';
+  for (var x = 0; x <= 1000; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 1000);
+    ctx.stroke();
+    if (x > 0 && x < 1000) {
+      ctx.fillText(x, x - 12, 495);
+      ctx.fillText(x, x - 12, 995);
+    }
+  }
+  for (var y = 0; y <= 1000; y += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(1000, y);
+    ctx.stroke();
+    if (y > 0 && y < 1000) {
+      ctx.fillText(y, 5, y + 4);
+      ctx.fillText(y, 505, y + 4);
+    }
+  }
+  ctx.strokeStyle = '#999';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(500, 0);
+  ctx.lineTo(500, 1000);
+  ctx.moveTo(0, 500);
+  ctx.lineTo(1000, 500);
+  ctx.stroke();
+}
+
 toDraw = Logger(toDraw);
 function toDraw(coordinates) {
   let canvas = document.getElementById('c1');
   let ctx = canvas.getContext('2d');
 
-  ctx.clearRect(0, 0, 1000, 500);
+  ctx.clearRect(0, 0, 1000, 1000);
+  drawGrid(ctx);
   ctx.strokeStyle = 'red';
   ctx.lineWidth = '5';
 
